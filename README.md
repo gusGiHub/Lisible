@@ -8,18 +8,23 @@ Lisible compare l’aperçu d’un PDF au texte extrait. Le projet est né d’u
 
 ## Essayer
 
-Prérequis : SDK .NET 11. Le projet a été vérifié sur Windows.
+**Prérequis :** [Git](https://git-scm.com/downloads) et le [SDK .NET 11](https://dotnet.microsoft.com/fr-fr/download/dotnet/11.0) (pas seulement le runtime). Procédure vérifiée sur Windows. Aucun compte GitHub n’est nécessaire pour cloner ce dépôt public.
 
-```sh
-dotnet restore
-dotnet run --project Lisible.csproj
+Dans PowerShell ou le terminal de VS Code :
+
+```powershell
+git clone https://github.com/gusGiHub/Lisible.git
+cd Lisible
+dotnet run
 ```
 
-Ouvrir http://localhost:5187, puis cliquer sur **Essayer avec un exemple**. Ce CV fictif est généré par le code : la formation est placée avant l’expérience dans le flux du PDF, mais sous l’expérience dans la page. Deux occurrences de « MAINTENANCE LOGICIELLE » occupent le même emplacement.
+Ouvrir [http://localhost:5187](http://localhost:5187) et cliquer sur **Essayer avec un exemple**. Ce CV fictif est généré par le code : la formation est placée avant l’expérience dans le flux du PDF, mais sous l’expérience dans la page. Deux occurrences de « MAINTENANCE LOGICIELLE » occupent le même emplacement.
 
 - Cliquer sur une ligne répétée à gauche pour la localiser sur la page.
 - Basculer entre **Flux PDF** et **Visuel estimé** pour comparer les deux ordres.
 - Sélectionner un passage dans **Voir le texte complet** pour le surligner dans l’aperçu.
+
+Garder le terminal ouvert pendant l’essai. Pour arrêter Lisible, utiliser `Ctrl+C`. Si le port 5187 est déjà utilisé, définir un port libre dans PowerShell avec `$env:LISIBLE_PORT = '5188'`, relancer `dotnet run` puis ouvrir [http://localhost:5188](http://localhost:5188). Si `dotnet run` indique qu’aucun SDK compatible n’est installé, vérifier la présence d’un SDK 11.x avec `dotnet --list-sdks`.
 
 ## Comment ça marche
 
