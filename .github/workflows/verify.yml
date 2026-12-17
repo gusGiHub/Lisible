@@ -1,0 +1,19 @@
+name: Vérification .NET
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  self-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - run: dotnet build Lisible.csproj -c Release
+      - run: dotnet run --project Lisible.csproj -c Release --no-build -- --self-test

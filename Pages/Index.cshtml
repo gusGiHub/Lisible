@@ -1,0 +1,109 @@
+@page
+@model Lisible.Pages.IndexModel
+@using System.Globalization
+@functions {
+    static string Pc(double value) => value.ToString("0.###", CultureInfo.InvariantCulture) + "%";
+    static string Position(Box box) => $"left:{Pc(box.X)};top:{Pc(box.Y)};width:{Pc(box.Width)};height:{Pc(box.Height)}";
+}
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lisible · Inspecter un PDF</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/preview.js" defer></script>
+<style>@Html.Raw(Model.HighlightRules)</style>
+</head>
+<body><main>
+<header><p class="label">LABO / OUTIL LOCAL N°01</p><h1>Lisible<span>.</span></h1><p class="intro">Ce que tu vois dans ton PDF. Ce qu’un logiciel en extrait.</p></header>
+<form method="post" enctype="multipart/form-data">
+<div class="upload"><label><strong>PDF à analyser</strong><input asp-for="Document" type="file" accept=".pdf,application/pdf" required></label></div>
+<button>Analyser le PDF</button><small>10 Mo et 25 pages max · traitement sur cet ordinateur</small>
+<a class="try-demo" asp-page-handler="Demo">Essayer avec un exemple</a>
+</form>
+@if (Model.Error is not null) { <p class="warn" role="alert">@Model.Error</p> }
+@if (Model.Result is { } audit)
+{
+<div class="workbench" data-preview="@Model.PreviewId">
+<article>
+<p class="label">01 / TEXTE EXTRAIT</p><h2>@audit.FileName</h2>
+<div class="stats"><strong>@audit.PageCount page(s)</strong> <strong>@audit.WordCount mots</strong> <strong>@audit.Repetitions.Length ligne(s) répétée(s)</strong></div>
+@foreach (var warning in audit.Warnings) { <p class="warn">@warning</p> }
+@if (audit.Repetitions.Length > 0) {
+<h3>Lignes répétées</h3><p class="muted">Clique sur une ligne pour garder ses repères visibles, même quand tu déplaces la souris. Un cadre dans une zone vide indique où le texte a été extrait.</p>
+<fieldset class="choices"><legend class="sr">Ligne à surligner dans le PDF</legend>
+<input class="sr choice" type="radio" name="located-line" id="hit-clear" checked>
+<label class="clear-hit" for="hit-clear">Effacer le surlignage</label>
+<ol class="repeats">
+@foreach (var (repeat, index) in audit.Repetitions.Take(25).Select((r, i) => (r, i)))
+{
+<li>
+@if (repeat.Locations.Length > 0) {
+<input class="sr choice" type="radio" name="located-line" id="hit-@index">
+<label class="hit" for="hit-@index"><strong>@repeat.Count×</strong> @repeat.Line <small>@repeat.Locations.Length zone(s) repérée(s)@if (repeat.OverlapGroups > 0) { <text> · @repeat.OverlapGroups groupe(s) de positions superposées</text> }</small></label>
+<div class="hit-links">
+@foreach (var targetPage in repeat.Locations.Select(box => box.Page).Distinct())
+{ <a href="#pdf-page-@targetPage">Aller à la page @targetPage</a> }
+</div>
+} else {
+<span class="hit unlocated"><strong>@repeat.Count×</strong> @repeat.Line <small>Position non retrouvée · p. @string.Join(", ", repeat.Pages)</small></span>
+}
+</li>
+}
+</ol>
+</fieldset>
+@if (audit.Repetitions.Length > 25) { <p class="muted">25 lignes affichées sur @audit.Repetitions.Length.</p> }
+}
+<details><summary>Voir le texte complet</summary><label class="sr" for="extracted">Texte extrait</label><textarea id="extracted" aria-describedby="selection-status" readonly rows="18" spellcheck="false">@audit.Text</textarea><p class="muted" id="selection-status" role="status">Sélectionne un passage pour le repérer dans le PDF.</p></details>
+</article>
+<article class="preview">
+<p class="label">02 / PDF TEL QU’IL S’AFFICHE</p><h2>Aperçu des pages</h2>
+<fieldset class="zoom"><legend>Zoom de l’aperçu</legend><div class="zoom-options">
+<input id="pdf-zoom" type="range" min="75" max="250" step="1" value="100" aria-label="Zoom de l’aperçu PDF">
+<output id="zoom-value" for="pdf-zoom">100 %</output><button type="button" id="zoom-fit">Ajuster</button>
+</div><small>Ctrl + molette ou pince sur l’aperçu</small></fieldset>
+@if (audit.Reading.Any(p => p.Blocks.Length > 0))
+{
+<fieldset class="reading-controls">
+<legend>Ordre de lecture du PDF</legend>
+<label><input name="reading" type="radio" id="reading-off"> Masquer</label>
+<label><input name="reading" type="radio" id="reading-flow" checked> Flux PDF</label>
+<label><input name="reading" type="radio" id="reading-visual"> Visuel estimé</label>
+<p class="muted">Les numéros du flux PDF sont affichés par défaut. @if (audit.Reading.Any(p => p.Estimated)) { <text>@audit.Reading.Count(p => p.Estimated && p.Different) page(s) avec un ordre différent.</text> } Quand l’ordre visuel est incertain, les numéros du flux restent affichés.</p>
+</fieldset>
+}
+<div class="paper-scroll" role="region" aria-label="Pages du PDF, zone défilante" tabindex="0">
+@for (var page = 1; page <= audit.PageCount; page++)
+{
+<figure id="pdf-page-@(page)">
+<div class="sheet">
+@if (audit.Reading.FirstOrDefault(p => p.Page == page) is { } reading)
+{
+    foreach (var block in reading.Blocks)
+    {
+        <span aria-hidden="true" class="reading-mark reading-flow" style="@Position(block.Area)"><b>@block.Flow</b></span>
+        <span aria-hidden="true" class="reading-mark reading-visual" style="@Position(block.Area)"><b>@(reading.Estimated ? block.Visual : block.Flow)</b></span>
+    }
+}
+<img src="/apercu/@Model.PreviewId/@(page)" alt="Aperçu du PDF, page @(page)" loading="lazy" decoding="async">
+@foreach (var (repeat, index) in audit.Repetitions.Take(25).Select((r, i) => (r, i)))
+{
+    @foreach (var box in repeat.Locations.Where(b => b.Page == page))
+    { <span aria-hidden="true" class="mark mark-@index" style="@Position(box)"></span> }
+}
+</div><figcaption>Page @(page)@if (audit.Reading.FirstOrDefault(p => p.Page == page)?.Note is { } note) { <span class="reading-note"> · @note</span> }</figcaption>
+</figure>
+}
+</div>
+</article>
+</div>
+}
+<section class="under-hood" aria-labelledby="under-hood">
+<h2 id="under-hood">Sous le capot</h2>
+<p><strong>C# / ASP.NET Core.</strong> Le serveur local reçoit et valide le PDF (type, taille et nombre de pages), puis le conserve en mémoire au maximum 15 minutes. Aucune donnée n’est envoyée à un service externe.</p>
+<p><strong>Extraction et repérage en C#.</strong> PdfPig fournit le texte dans l’ordre du flux PDF et les coordonnées des glyphes. Le code regroupe les lignes identiques après normalisation et associe les offsets d’une sélection aux glyphes correspondants. Il calcule ensuite des rectangles en pourcentage de la page pour que les repères restent alignés quand on zoome.</p>
+<p><strong>Ordre et superpositions.</strong> Le code compare l’ordre des lignes dans le flux à un ordre visuel estimé à partir de leur position. Il compare aussi l’intersection des rectangles de répétition pour distinguer deux occurrences au même endroit d’une répétition ailleurs.</p>
+<p><strong>Rendu et interface.</strong> PDFium, appelé via PDFtoImage, génère les images des pages. Razor produit l’interface HTML. JavaScript transmet les bornes de la sélection, affiche les repères renvoyés par le serveur et pilote le zoom de l’aperçu.</p>
+</section>
+<footer>Pas d’OCR, pas de score ATS. Un texte peut être extrait alors qu’il est recouvert, rogné ou invisible à l’écran.</footer>
+</main></body></html>
