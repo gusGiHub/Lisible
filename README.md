@@ -4,7 +4,7 @@
 
 Lisible compare l’aperçu d’un PDF au texte extrait. Le projet est né d’un problème sur mon CV : des lignes semblaient n’apparaître qu’une fois, alors qu’elles se répétaient dans le texte extrait.
 
-[Voir la fiche du projet sur mon portfolio](https://gurwan-le-dref.pages.dev/projets/lisible/)
+[Voir la fiche du projet sur mon portfolio](https://gurwan-le-dref.pages.dev/lisible.html)
 
 ## Essayer
 
